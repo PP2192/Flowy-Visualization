@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Midwest Stuttering Bouncy Bubble Chart</title>
+  <style>
+    body {
+      font-family: Georgia, sans-serif;
+      background: #f4f4f4;
+      padding: 24px;
+    }
+     .leg-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: #555;
+    }
+    .leg-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+    #bubble-stage {
+      position: relative;
+      width: 100%;
+      height: 480px;
+      background: #1a1a2e;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .axis-label {
+      position: absolute;
+      font-size: 11px;
+      color: rgba(255,255,255,0.45);
+      font-family: Georgia, sans-serif;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    #tooltip {
+      position: absolute;
+      background: rgba(10,10,20,0.92);
+      color: #fff;
+      font-size: 12px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      pointer-events: none;
+      display: none;
+      border: 0.5px solid rgba(255,255,255,0.15);
+      line-height: 1.6;
+      z-index: 10;
+      font-family: Georgia, sans-serif;
+    }
+    .bubble {
+      position: absolute;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+      box-sizing: border-box;
+    }
+    .bubble span {
+      font-size: 10px;
+      color: #1a1208;
+      font-weight: 500;
+      text-align: center;
+      line-height: 1.1;
+      pointer-events: none;
+      padding: 2px;
+    }
+    .note {
+      font-size: 11px;
+      color: #999;
+      margin: 8px 0 0;
+    }
+  </style>
+</head>
+<body>
+<div id="bubble-stage"> <div id="tooltip"></div> <div class="axis-label" style="bottom:10px; left:50%; transform:translateX(-50%);"> 
+Males who stutter (thousands) →
+
+ </div> <div class="axis-label" style="left:8px; top:50%; transform:translateY(-50%) rotate(-90deg);"> 
+Females (thousands) → 
+
+</div> </div>
+ 
+
+ <div id="legend">
+    <div class="leg-item">
+      <div class="leg-dot" style="background:#fff9C4;"></div> Male
+    </div>
+    <div class="leg-item">
+      <div class="leg-dot" style="background:#B3D9ff;"></div> Female
+    </div>
+    <div class="leg-item" style="font-size:11px; color:#aaa; margin-left:4px;">
+      Bubble size = total affected &nbsp;·&nbsp; Hover to inspect
+    </div>
+  </div>
+
+  <script>
+    const states = [
+      { name: 'Illinois',  pop: 12582000 },
+      { name: 'Ohio',      pop: 11799000 },
+      { name: 'Michigan',  pop: 10034000 },
+      { name: 'Missouri',  pop:  6177000 },
+      { name: 'Indiana',   pop:  6785000 },
+      { name: 'Wisconsin', pop:  5892000 },
+      { name: 'Minnesota', pop:  5707000 },
+      { name: 'Iowa',      pop:  3207000 },
+    ];
+
+    const stage = document.getElementById('bubble-stage');
+    const tip   = document.getElementById('tooltip');
+    const PAD   = 52;
+    const maxPop = 12582000;
+
+    function W() { return stage.offsetWidth; }
+    function H() { return stage.offsetHeight; }
+
+    function calcBubbles() {
+      const w = W(), h = H();
+      const maxMaleK   = maxPop * 0.01 * 0.80 / 1000;
+      const maxFemaleK = maxPop * 0.01 * 0.20 / 1000;
+
+      return states.flatMap(s => {
+        const total   = Math.round(s.pop * 0.01);
+        const maleN   = Math.round(total * 0.80);
+        const femaleN = Math.round(total * 0.20);
+        const maleK   = maleN   / 1000;
+        const femaleK = femaleN / 1000;
+        const baseR   = 14 + (s.pop / maxPop) * 30;
+
+        const mx = PAD + (maleK   / maxMaleK)   * (w - PAD * 2);
+        const my = (h - PAD) - (femaleK / maxFemaleK) * (h - PAD * 2);
+
+        return [
+          {
+            x: mx, y: my,
+            r: baseR,
+            color: '#fff9C4', stroke: '#c9922a',
+            label: s.name, gender: 'Male',
+            count: maleN, total
+          },
+          {
+            x: mx - baseR * 0.7, y: my + baseR * 0.5,
+            r: baseR * 0.52,
+            color: '#B3D9ff', stroke: '#a8302a',
+            label: s.name, gender: 'Female',
+            count: femaleN, total
+          },
+        ];
+      });
+    }
+
+    let bubbles  = [];
+    let animData = [];
+    let els      = [];
+
+    function initBubbles() {
+      bubbles  = calcBubbles();
+      animData = bubbles.map(b => ({
+        cx:    b.x,
+        cy:    b.y,
+        vx:    (Math.random() - 0.4) * 0.7,
+        vy:    (Math.random() - 0.4) * 0.7,
+        phase: Math.random() * Math.PI * 2,
+        amp:   1.2 + Math.random() * 1.2,
+        freq:  0.020 + Math.random() * 0.012,
+      }));
+    }
+
+    function renderBubbles() {
+      stage.querySelectorAll('.bubble').forEach(e => e.remove());
+      els = bubbles.map((b, i) => {
+        const div = document.createElement('div');
+        div.className = 'bubble';
+        div.style.width       = (b.r * 2) + 'px';
+        div.style.height      = (b.r * 2) + 'px';
+        div.style.background  = b.color;
+        div.style.border      = '1.5px solid ' + b.stroke;
+
+        if (b.r > 22) {
+          const lbl = document.createElement('span');
+          lbl.textContent = b.label.length > 6
+            ? b.label.slice(0, 3) + '.'
+            : b.label;
+          div.appendChild(lbl);
+        }
+
+        div.addEventListener('mouseenter', () => {
+          tip.style.display = 'block';
+          tip.innerHTML =
+            `<strong style="color:#f7c948">${b.label}</strong> — ${b.gender}<br>` +
+            `Est. affected: ~${b.count.toLocaleString()}<br>` +
+            `Total (both): ~${b.total.toLocaleString()}`;
+          div.style.transform = 'scale(1.12)';
+        });
+
+        div.addEventListener('mousemove', e => {
+          const rect = stage.getBoundingClientRect();
+          let tx = e.clientX - rect.left + 14;
+          let ty = e.clientY - rect. top  - 10;
+          if (tx + 180 > W()) tx -= 190;
+          tip.style.left = tx + 'px';
+          tip.style.top  = ty + 'px';
+        });
+
+        div.addEventListener('mouseleave', () => {
+          tip.style.display   = 'none';
+          div.style.transform = 'scale(1)';
+        });
+
+        stage.appendChild(div);
+        return div;
+      });
+    }
+
+    let tick = 0;
+
+    function animate() {
+      tick++;
+      const w = W(), h = H();
+
+      bubbles.forEach((b, i) => {
+        const ad = animData[i];
+
+        ad.cx += ad.vx;
+        ad.cy += ad.vy;
+
+        const bobX = Math.cos(tick * ad.freq * 0.7 + ad.phase) * ad.amp * 0.5;
+        const bobY = Math.sin(tick * ad.freq       + ad.phase) * ad.amp;
+        const ex   = ad.cx + bobX;
+        const ey   = ad.cy + bobY;
+
+        if (ad.cx - b.r < PAD            || ad.cx + b.r > w - PAD * 0.5) ad.vx *= -1;
+        if (ad.cy - b.r < PAD * 0.5     || ad.cy + b.r > h - PAD * 0.5) ad.vy *= -1;
+
+        ad.cx = Math.max(PAD + b.r,      Math.min(w - b.r - 10, ad.cx));
+        ad.cy = Math.max(b.r + 10,       Math.min(h - b.r - PAD * 0.5, ad.cy));
+
+        if (els[i]) {
+          els[i].style.left = (ex - b.r) + 'px';
+          els[i].style.top  = (ey - b.r) + 'px';
+        }
+      });
+
+      requestAnimationFrame(animate);
+    }
+
+    initBubbles();
+    renderBubbles();
+    animate();
+  </script>
+
+</body>
+</html>
